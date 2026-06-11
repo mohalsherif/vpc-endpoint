@@ -43,33 +43,3 @@ resource "aws_route53_record" "friendly" {
   records = [aws_vpc_endpoint.loyalty.dns_entry[0].dns_name]
 }
 
-module "test_ec2" {
-  count  = var.enable_test_ec2 ? 1 : 0
-  source = "../../modules/ec2"
-
-  prefix                 = "${local.name_prefix}_pl_test"
-  instance_type          = var.test_ec2_instance_type
-  vpc_id                 = data.aws_vpc.default.id
-  subnet_id              = data.aws_subnets.default.ids[0]
-  allocate_eip           = true
-  root_block_device_size = 8
-  ssh_ingress_cidrs      = var.test_ec2_ssh_ingress_cidrs
-  https_ingress_cidrs    = []
-  http_ingress_cidrs     = []
-  allow_all_ingress      = false
-  tags                   = { env = var.env }
-
-  user_data = <<-EOF
-    #!/bin/bash
-    set -x
-    yum install -y bind-utils curl
-    echo "=== resolving raw VPCE DNS ==="
-    dig +short ${aws_vpc_endpoint.loyalty.dns_entry[0].dns_name}
-    echo "=== resolving friendly DNS ==="
-    dig +short ${var.friendly_record_name}
-    echo "=== curl friendly DNS ==="
-    curl -ksv --max-time 10 https://${var.friendly_record_name}/ || true
-    echo "=== curl raw VPCE DNS ==="
-    curl -ksv --max-time 10 https://${aws_vpc_endpoint.loyalty.dns_entry[0].dns_name}/ || true
-  EOF
-}
